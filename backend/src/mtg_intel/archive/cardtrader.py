@@ -47,6 +47,7 @@ class Session:
         self.requests = 0
         self.failed = 0
         self.last_status: int | None = None
+        self.last_failure: str | None = None  # what the latest failed request got
 
     def get(self, path: str, params: dict[str, Any] | None = None) -> Any | None:
         """Return the parsed JSON body, or None if the request failed after retries."""
@@ -72,6 +73,8 @@ class Session:
         self.last_status = status
         self.requests += 1
         self.failed += 0 if ok else 1
+        if not ok:
+            self.last_failure = error or f"HTTP {status}"
         line = {
             "path": path,
             "params": params,

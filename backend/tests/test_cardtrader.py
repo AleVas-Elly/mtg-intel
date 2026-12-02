@@ -132,6 +132,13 @@ def test_failed_request_is_recorded_and_collection_goes_on(tmp_path: Path):
     assert failed[0]["params"] == {"expansion_id": 10, "foil": "true"}
 
 
+def test_last_failure_names_what_the_failed_request_got_not_the_last_request():
+    session = Session(FakeCardTrader(failing={"/expansions?"}).client(), "t", None, **no_wait())
+    session.get("/expansions")
+    session.get("/games")
+    assert (session.last_status, session.last_failure) == (200, "HTTP 500")
+
+
 def test_too_many_failures_fail_the_source(tmp_path: Path):
     failing = {f"/marketplace/products?expansion_id={e}{q}" for e in (10, 12) for q in ("", "&language=en")}
     api = FakeCardTrader(failing=failing)
