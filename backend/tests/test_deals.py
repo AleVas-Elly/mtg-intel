@@ -418,3 +418,12 @@ def test_cardtrader_slowness_alerts_only_once_it_has_lasted_half_an_hour():
     assert "slow_since" not in state
     assert not deals.slow_lasting(state, True, NOW + timedelta(minutes=35))
     assert deals.slow_lasting(state, True, NOW + timedelta(minutes=65))
+
+
+def test_no_readable_copy_for_any_card_is_a_problem():
+    result = deals.CheckResult()
+    result.seen_by = {bp: set() for bp in range(12)}
+    assert "no copy could be read for any of 12 cards" in deals.unreadable(result)
+    result.seen_by[3] = {77}
+    assert deals.unreadable(result) is None
+    assert deals.unreadable(deals.CheckResult()) is None  # nothing asked: nothing to say

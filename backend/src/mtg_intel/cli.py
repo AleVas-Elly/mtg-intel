@@ -814,6 +814,8 @@ def check_deals(args: argparse.Namespace) -> int:
             session.summary()
         except InvalidDownload as e:
             problems.append(f"CardTrader: {e} (last: {session.last_failure})")
+        if problem := deals.unreadable(result):
+            problems.append(problem)
         if deals.slow_lasting(state, bool(result.late_blueprints), now):
             problems.append(f"CardTrader is slow: {len(result.late_blueprints)} cards not checked within "
                             f"{CARDTRADER_BUDGET.seconds // 60} minutes, for "

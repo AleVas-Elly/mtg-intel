@@ -280,6 +280,14 @@ def summarize(blueprint_id: int, listings: list[Listing], checked_at: datetime) 
     ]
 
 
+def unreadable(result: CheckResult) -> str | None:
+    """A problem when CardTrader answered for many cards but no copy could be read: its answer format changed
+    (on 2026-11-24 its new price fields hid every copy for two weeks, with no alert)."""
+    if len(result.seen_by) >= 10 and not any(result.seen_by.values()):
+        return f"CardTrader: no copy could be read for any of {len(result.seen_by)} cards (did its answer format change?)"
+    return None
+
+
 def check(session: Session, watch: list[dict[str, Any]], alerted: dict[str, dict], now: datetime,
           history: dict[int, list[dict[str, Any]]] | None = None,
           out_of_time: Callable[[], bool] = lambda: False, ignore: set[int] | None = None) -> CheckResult:
