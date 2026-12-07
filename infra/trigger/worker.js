@@ -3,7 +3,7 @@
 // schedules as a fallback.
 
 import { ctTokenAnswer } from "./cardtrader.ts";
-import { fastLane } from "./fastlane.ts";
+import { ctPrice, fastLane } from "./fastlane.ts";
 
 const SCHEDULE = {
   "2,7,12,17,22,27,32,37,42,47,52,57 * * * *": ["deals.yml"], // deal check every 5 minutes (D55)
@@ -158,9 +158,9 @@ export default {
       const answer = await r.json();
       const copies = (answer[String(bp)] || []).filter((p) => {
         const props = p.properties_hash || {};
-        return !p.graded && !p.on_vacation && !props.signed && !props.altered && p.price_currency === "EUR";
+        return !p.graded && !p.on_vacation && !props.signed && !props.altered && ctPrice(p).currency === "EUR";
       }).map((p) => ({
-        price: p.price_cents / 100, condition: p.properties_hash?.condition || "", language: p.properties_hash?.mtg_language || "",
+        price: ctPrice(p).price, condition: p.properties_hash?.condition || "", language: p.properties_hash?.mtg_language || "",
         foil: !!p.properties_hash?.mtg_foil, zero: !!p.user?.can_sell_via_hub, country: p.user?.country_code || "", quantity: p.quantity || 1,
       })).sort((a, b) => a.price - b.price);
       return new Response(JSON.stringify({ checked_at: new Date().toISOString(), copies }), { headers: { "Content-Type": "application/json" } });

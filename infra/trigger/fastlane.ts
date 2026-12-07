@@ -15,19 +15,26 @@ interface Fast {
 const CONDITIONS = ["Mint", "Near Mint", "Slightly Played", "Moderately Played", "Played", "Heavily Played", "Poor"];
 const SEEN_SECONDS = 3600;
 
+/** A copy's price in euros and its currency: `price: {cents, currency}` since 2026-11-24, `price_cents` before. */
+export function ctPrice(p: any): { price: number; currency: string | undefined } {
+  return p.price && typeof p.price === "object"
+    ? { price: (p.price.cents || 0) / 100, currency: p.price.currency }
+    : { price: (p.price_cents || 0) / 100, currency: p.price_currency };
+}
+
 /** The cheapest copy of a card that fits the wish, from a marketplace answer. */
 export function cheapest(f: Fast, products: any[]): { id: number; price: number } | null {
   let best: { id: number; price: number } | null = null;
   for (const p of products || []) {
     const props = p.properties_hash || {};
     const condition = CONDITIONS.indexOf(props.condition);
-    if (p.graded || p.on_vacation || props.signed || props.altered || p.price_currency !== "EUR") continue;
+    const { price, currency } = ctPrice(p);
+    if (p.graded || p.on_vacation || props.signed || props.altered || currency !== "EUR") continue;
     if (f.lang !== "any" && props.mtg_language !== f.lang) continue;
     if ((f.foil === "yes" && !props.mtg_foil) || (f.foil === "no" && props.mtg_foil)) continue;
     if (condition < 0 || condition > f.grade) continue;
     if (f.zero && !p.user?.can_sell_via_hub) continue;
     if (f.gone.includes(p.id)) continue;
-    const price = p.price_cents / 100;
     if (!best || price < best.price) best = { id: p.id, price };
   }
   return best;

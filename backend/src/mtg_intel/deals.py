@@ -109,16 +109,25 @@ class Listing:
         """A buyable listing, or None for anything a wish can never want (graded, signed, altered,
         on vacation, not in EUR)."""
         props = item.get("properties_hash") or {}
-        if (item.get("graded") or item.get("on_vacation") or props.get("signed") or props.get("altered")
-                or item.get("price_currency") != "EUR"):
+        price, currency = ct_price(item)
+        if item.get("graded") or item.get("on_vacation") or props.get("signed") or props.get("altered") or currency != "EUR":
             return None
         user = item.get("user") or {}
         return cls(
-            id=item["id"], price=item["price_cents"] / 100, condition=props.get("condition") or "",
+            id=item["id"], price=price, condition=props.get("condition") or "",
             language=props.get("mtg_language") or "", foil=bool(props.get("mtg_foil")),
             zero=bool(user.get("can_sell_via_hub")), country=user.get("country_code") or "",
             quantity=item.get("quantity") or 1, seller=user.get("username") or "",
         )
+
+
+def ct_price(item: dict[str, Any]) -> tuple[float, str | None]:
+    """A CardTrader price in euros and its currency: `price: {cents, currency}` since 2026-11-24, before that
+    `price_cents` and `price_currency` (the old fields made every copy look non-EUR, so none was ever shown)."""
+    price = item.get("price")
+    if isinstance(price, dict):
+        return (price.get("cents") or 0) / 100, price.get("currency")
+    return (item.get("price_cents") or 0) / 100, item.get("price_currency")
 
 
 def fits(listing: Listing, wish: dict[str, Any]) -> bool:

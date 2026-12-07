@@ -110,7 +110,7 @@ class Account:
 
 def cart_items(cart: dict | None) -> dict[int, tuple[int, float]]:
     """Product ID -> (quantity, price) of what is in the cart."""
-    return {int(i["product"]["id"]): (i["quantity"], i["price_cents"] / 100)
+    return {int(i["product"]["id"]): (i["quantity"], deals.ct_price(i)[0])
             for sub in (cart or {}).get("subcarts") or [] for i in sub.get("cart_items") or []}
 
 

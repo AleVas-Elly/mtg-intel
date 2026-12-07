@@ -19,7 +19,7 @@ def wish(**overrides):
 
 
 def item(id=1, cents=288, condition="Near Mint", language="en", foil=False, zero=True, **extra):
-    return {"id": id, "price_cents": cents, "price_currency": "EUR", "quantity": 1, "graded": False,
+    return {"id": id, "price": {"cents": cents, "currency": "EUR"}, "quantity": 1, "graded": False,
             "on_vacation": False, "properties_hash": {"condition": condition, "mtg_language": language,
             "mtg_foil": foil, "signed": False, "altered": False},
             "user": {"can_sell_via_hub": zero, "country_code": "IT"}, **extra}
@@ -33,7 +33,11 @@ def test_listings_a_wish_can_never_want_are_dropped():
     assert listing() is not None
     assert Listing.from_api(item(graded=True)) is None
     assert Listing.from_api(item(on_vacation=True)) is None
-    assert Listing.from_api({**item(), "price_currency": "USD"}) is None
+    assert Listing.from_api(item(price={"cents": 288, "currency": "USD"})) is None
+    # CardTrader's answer before 2026-11-24 still reads
+    old = {k: v for k, v in item().items() if k != "price"}
+    assert Listing.from_api({**old, "price_cents": 252, "price_currency": "EUR"}).price == 2.52
+    assert Listing.from_api({**old, "price_cents": 252, "price_currency": "USD"}) is None
     signed = item()
     signed["properties_hash"]["signed"] = True
     assert Listing.from_api(signed) is None
