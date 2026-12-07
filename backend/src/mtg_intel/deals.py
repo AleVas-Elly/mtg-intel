@@ -41,7 +41,8 @@ REALERT_DAYS = 7  # the same deal at the same price is repeated after a week
 # A deal that drops out of one check (CardTrader's feed is cached and can miss a copy) is remembered
 # this long: back within the hour, it is the same deal, not a new one to announce (2026-11-07).
 REMEMBER_MISSING = timedelta(hours=1)
-USUAL_DAYS = 14  # the usual CardTrader Zero price: median of each day's cheapest over this window (D78) ...
+USUAL_DAYS = 14  # the usual CardTrader Zero price: median of each day's cheapest over the latest 14 days (D78) ...
+USUAL_LOOKBACK_DAYS = 30  # ... that have copies, up to this far back: an outage doesn't leave it blank
 USUAL_MIN_DAYS = 5  # ... with at least this many days; with less, the next-cheapest listing stands in
 # A Cardmarket trend this many times under CardTrader's own usual price is a data error, not a
 # market (e.g. €0.02 for Counterspell SLD #7123 against €12.66): taking the lower of the two would
@@ -150,19 +151,22 @@ def cardmarket_reference(listing: Listing, wish: dict[str, Any]) -> float | None
 
 
 def usual_zero_price(wish: dict[str, Any], history: list[dict[str, Any]], now: datetime) -> float | None:
-    """The median, over the last two weeks, of each day's cheapest listing fitting this wish (from
-    the check summaries), or None with less than `USUAL_MIN_DAYS` days (D78). By day, not by check:
-    one cheap copy left listed for a few days can't become the usual price and erase its own deal."""
+    """The median of each day's cheapest listing fitting this wish (from the check summaries) over the
+    latest `USUAL_DAYS` days that have one, within `USUAL_LOOKBACK_DAYS`, or None with less than
+    `USUAL_MIN_DAYS` days (D78). Days without copies (CardTrader's new price format hid every copy from
+    2026-11-24 to 12-07) are skipped. By day, not by check: one cheap copy left listed for a few days
+    can't become the usual price and erase its own deal."""
     cheapest: dict[date, float] = {}
-    since = now - timedelta(days=USUAL_DAYS)
+    since = now - timedelta(days=USUAL_LOOKBACK_DAYS)
     for row in history:
         listing = Listing(0, row["min_price"], row["condition"], row["language"], row["foil"], row["zero"], "", 1)
         if row["checked_at"] >= since and row["checked_at"] < now and fits(listing, wish):
             day = row["checked_at"].date()
             cheapest[day] = min(cheapest.get(day, row["min_price"]), row["min_price"])
-    if len(cheapest) < USUAL_MIN_DAYS:
+    latest = sorted(cheapest)[-USUAL_DAYS:]
+    if len(latest) < USUAL_MIN_DAYS:
         return None
-    return median(cheapest.values())
+    return median(cheapest[d] for d in latest)
 
 
 @dataclass

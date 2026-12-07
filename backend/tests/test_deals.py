@@ -112,9 +112,18 @@ def test_usual_price_is_the_two_week_median_of_each_days_cheapest_fitting_listin
     history = [summary_row(NOW - timedelta(days=d, hours=1), 400 + 10 * d) for d in range(1, 6)]
     history += [summary_row(NOW - timedelta(days=1), 100, language="it"),  # doesn't fit the wish
                 summary_row(NOW - timedelta(days=1), 100, zero=False),
-                summary_row(NOW - timedelta(days=20), 100)]  # too old
+                summary_row(NOW - timedelta(days=31), 100)]  # too old
     assert deals.usual_zero_price(wish(), history, NOW) == 4.30  # median of 4.10 … 4.50
     assert deals.usual_zero_price(wish(), history[:4], NOW) is None  # under 5 days of history
+
+
+def test_usual_price_skips_days_without_copies_and_takes_the_latest_two_weeks_that_have_them():
+    # Two empty weeks (an outage) before now; before them 10 days at €4 and, older, 6 days at €9.
+    history = [summary_row(NOW - timedelta(days=d, hours=1), 400) for d in range(15, 25)]
+    history += [summary_row(NOW - timedelta(days=d, hours=1), 900) for d in range(25, 31)]
+    assert deals.usual_zero_price(wish(), history, NOW) == 4.00  # latest 14 with copies: 10 at €4, 4 at €9
+    history += [summary_row(NOW - timedelta(days=d, hours=1), 600) for d in range(1, 15)]  # back to normal
+    assert deals.usual_zero_price(wish(), history, NOW) == 6.00  # the latest 14 days only
 
 
 def test_a_cheap_copy_seen_in_many_checks_counts_once_a_day():

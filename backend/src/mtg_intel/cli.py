@@ -728,16 +728,22 @@ def check_deals(args: argparse.Namespace) -> int:
             except httpx.HTTPError:
                 pass
     site_history: dict[int, list[dict]] = {}
-    for days_back in range(1, (site.HISTORY_DAYS if packing and to_site else deals.USUAL_DAYS) + 1):
+    usual_days = 0  # days with copies in `history`: the usual price takes the latest USUAL_DAYS of them (D78)
+    for days_back in range(1, (site.HISTORY_DAYS if packing and to_site else deals.USUAL_LOOKBACK_DAYS) + 1):
+        if usual_days >= deals.USUAL_DAYS and not (packing and to_site):
+            break  # enough history: a normal check downloads only the days it needs
         day = (now - timedelta(days=days_back)).date()
         daily = store.fetch(daily_checks_path(day))
         if daily is None and days_back == 1:
             daily = pack_day(store, day, work)
             if daily:
                 files.append((daily_checks_path(day), daily))
-        for row in pq.read_table(daily).to_pylist() if daily else []:
+        rows = pq.read_table(daily).to_pylist() if daily else []
+        for row in rows:
             site_history.setdefault(row["blueprint_id"], []).append(row)
-            if days_back <= deals.USUAL_DAYS:
+        if rows and usual_days < deals.USUAL_DAYS and days_back <= deals.USUAL_LOOKBACK_DAYS:  # a day without copies
+            usual_days += 1                                                                    # (an outage) is skipped
+            for row in rows:
                 history.setdefault(row["blueprint_id"], []).append(row)
 
     with httpx.Client(timeout=CARDTRADER_TIMEOUT) as client:
